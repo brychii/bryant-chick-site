@@ -1,6 +1,6 @@
 # Bryant Chick
 
-My résumé, at the bottom of a clear mountain river.
+My résumé, at the bottom of a clear mountain river: **https://bryant-chick-site.vercel.app**
 
 The page is ordinary HTML. Behind it, a WebGL scene draws a river seen from above: a real ripple simulation bends everything under the surface, including the résumé itself, which is painted onto the riverbed. Salmon from my Roblox game, Fat Bear Simulator, follow your cursor, and the game's bear wades in beside the project he comes from.
 
