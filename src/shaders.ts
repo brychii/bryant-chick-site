@@ -237,6 +237,13 @@ export const SURFACE_FRAGMENT = /* glsl */ `
     float lens = within.x * within.y * uLensAmount;
     slope *= 1.0 - 0.95 * lens;
 
+    // Over the column of text and photos the water is kept calmer, so the
+    // writing stays easy to read: less bending, a fainter light net, fewer
+    // glints. Ripples still show there, just gentler. (On a phone the text
+    // fills the screen, so the whole river is calmer.)
+    float textSide = 1.0 - smoothstep(uTextEdge - 0.02, uTextEdge + 0.10, vUv.x);
+    slope *= 1.0 - 0.62 * textSide;
+
     // Look through the surface: the view is displaced where the water slopes.
     vec2 bent = vUv + slope * 0.55;
     vec3 color = texture2D(uScene, bent).rgb;
@@ -253,18 +260,18 @@ export const SURFACE_FRAGMENT = /* glsl */ `
     // Sunlight net on the bed, drifting downstream and pushed around by ripples.
     vec2 cp = vec2(bent.x * uAspect, bent.y - uScroll) * 4.2 + slope * 22.0 + vec2(0.0, uTime * 0.35);
     float net = caustics(cp, uTime * 0.55) * 0.55 + caustics(cp * 1.6 + 11.0, uTime * 0.4 + 3.0) * 0.3;
-    net *= (1.0 - 0.85 * lens) * (1.0 - 0.6 * uSea) * (1.0 - 0.4 * uCalm);
+    net *= (1.0 - 0.85 * lens) * (1.0 - 0.6 * uSea) * (1.0 - 0.4 * uCalm) * (1.0 - 0.55 * textSide);
     color += color * net * 0.85 + vec3(0.9, 1.0, 0.95) * net * 0.06;
 
     // Ripple crests catch the light; troughs go darker.
     float crest = (hL + hR + hD + hU) * 0.25 - texture2D(uWater, vUv).r;
-    color += vec3(1.0) * clamp(-crest * 22.0, 0.0, 0.6);
+    color += vec3(1.0) * clamp(-crest * 22.0, 0.0, 0.6) * (1.0 - 0.5 * textSide);
 
     // Glints: a sharp highlight where the surface tilts towards the sun.
     vec3 normal = normalize(vec3(-slope * 34.0, 1.0));
     vec3 sun = normalize(vec3(-0.45, 0.55, 0.7));
     float glint = pow(max(dot(normal, normalize(sun + vec3(0.0, 0.0, 1.0))), 0.0), 140.0);
-    color += vec3(1.0, 0.99, 0.95) * glint * 0.85;
+    color += vec3(1.0, 0.99, 0.95) * glint * 0.85 * (1.0 - 0.7 * textSide);
 
     // The mountains, reflected upside down in the water at the head of the river.
     // They ride away as the page scrolls downstream.
@@ -275,7 +282,7 @@ export const SURFACE_FRAGMENT = /* glsl */ `
     float near = smoothstep(-0.004, 0.004, away - (1.0 - ridge(r.x * uAspect, 0.02, 0.30, 9.0)));
     float fade = smoothstep(0.52, 0.74, away);
     color = mix(color, vec3(0.50, 0.63, 0.66), far * 0.38 * fade);
-    color = mix(color, vec3(0.16, 0.27, 0.30), near * 0.66 * fade);
+    color = mix(color, vec3(0.16, 0.27, 0.30), near * 0.66 * fade * (1.0 - 0.45 * textSide)); // the dark ridge is softer behind the writing
     // Pale sky between the peaks.
     color = mix(color, vec3(0.93, 0.95, 0.93), (1.0 - far) * fade * 0.10);
 
