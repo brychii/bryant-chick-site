@@ -1,0 +1,116 @@
+/*
+  The page is ordinary HTML, laid out by this file. In the river version the
+  text and pictures are also painted onto the riverbed (see mirror.ts) and the
+  HTML itself is made see-through, so what you read is under the water but
+  every link still works. In the plain version the HTML is simply shown.
+*/
+:root {
+  --ink: #0f2428;
+  --ink-2: #3d5357;
+  --sand: #e9e3d3;
+  --line: rgba(15, 36, 40, 0.22);
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--ink);
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 40px; }
+body { margin: 0; background: #cfe0df; font-size: 17px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, dl, dd { margin: 0; }
+ul { padding: 0; list-style: none; }
+a { color: inherit; }
+img { display: block; width: 100%; height: auto; }
+
+#water { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 0; }
+
+.skip { position: fixed; left: -9999px; z-index: 30; }
+.skip:focus { left: 16px; top: 12px; padding: 8px 12px; background: #fff; border-radius: 8px; }
+
+/* ---------- Things that float on the surface: name, mode switch, gauge ---------- */
+.nav { position: fixed; top: 0; left: 0; right: 0; z-index: 20; display: flex; justify-content: space-between; align-items: center; padding: 18px clamp(18px, 6vw, 84px); pointer-events: none; }
+.nav > * { pointer-events: auto; }
+.nav-name { font-size: 11px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; text-decoration: none; }
+.mode { font: inherit; font-size: 11px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 255, 255, 0.72); color: var(--ink); cursor: pointer; }
+.mode:hover { background: rgba(255, 255, 255, 0.8); }
+.switches { display: flex; gap: 8px; }
+html.plain #sound { display: none; } /* the plain page is silent */
+
+.gauge { position: fixed; right: clamp(14px, 3vw, 40px); top: 50%; transform: translateY(-50%); z-index: 20; display: grid; gap: 14px; text-align: right; padding: 16px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.72); }
+.gauge a { display: block; font-size: 10px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; text-decoration: none; color: rgba(15, 36, 40, 0.55); transition: color 0.2s; }
+.gauge a:hover, .gauge a.here { color: var(--ink); }
+.gauge a.here::after { content: ''; display: block; height: 1px; margin-top: 4px; background: var(--ink); }
+
+/* ---------- The page ---------- */
+.page { position: relative; z-index: 10; width: min(640px, 100% - 36px); margin-left: clamp(18px, 6vw, 84px); padding-bottom: 20vh; }
+section { padding: 14vh 0; }
+.hero { min-height: 100vh; padding: 0; display: flex; flex-direction: column; justify-content: center; }
+
+.label { line-height: 1.6; font-size: 11px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 22px; }
+.label.small { margin: 48px 0 0; }
+h1 { font-size: clamp(72px, 13vw, 168px); font-weight: 300; line-height: 0.95; letter-spacing: -0.04em; margin-left: -0.05em; }
+.lede { margin-top: 26px; font-size: clamp(19px, 2.2vw, 24px); font-weight: 300; max-width: 22em; }
+h2 { font-size: clamp(30px, 4.2vw, 46px); font-weight: 300; line-height: 1.12; letter-spacing: -0.025em; margin-bottom: 22px; }
+h3 { font-size: 28px; font-weight: 400; letter-spacing: -0.02em; line-height: 1.2; }
+p { max-width: 36em; }
+.when { font-size: 11px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 6px; }
+.role { font-weight: 500; margin-top: 2px; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+.button { display: inline-block; padding: 10px 18px; border: 1px solid var(--ink); border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; text-decoration: none; }
+
+.project, .job { margin-bottom: 11vh; }
+.project:last-of-type { margin-bottom: 5vh; }
+.photo { display: block; margin-bottom: 20px; }
+.photo.square { width: min(320px, 70%); }
+.project > p:not(.when):not(.links), .job > p:not(.when):not(.role) { margin-top: 10px; }
+.points { display: grid; gap: 8px; margin-top: 14px; }
+.points li { position: relative; padding-left: 20px; font-size: 16px; color: var(--ink-2); max-width: 36em; }
+.points li::before { content: '–'; position: absolute; left: 0; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+.tags li { padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; font-weight: 500; letter-spacing: 0.04em; }
+.links { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 16px; }
+.links a { font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; text-decoration: none; }
+.also { color: var(--ink-2); font-size: 16px; }
+
+.skills > div { display: grid; grid-template-columns: 190px 1fr; gap: 14px; padding: 15px 0; border-top: 1px solid var(--line); }
+.skills dt { font-size: 11px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; padding-top: 5px; }
+.skills dd { color: var(--ink-2); }
+
+.contact { min-height: 80vh; }
+
+/* ---------- River version: the HTML is see-through; its ink is under the water ---------- */
+html.river .page { opacity: 0; }
+html.river body { cursor: crosshair; }
+html.river .page a, html.river .page button { cursor: pointer; }
+
+/* ---------- Plain version: no canvas, just the page on sand ---------- */
+html.plain #water { display: none; }
+html.plain body { background: var(--sand); }
+html.plain .photo img { border-radius: 4px; border: 1px solid var(--line); }
+html.plain a:focus-visible, html.plain button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+@media (max-width: 760px) {
+  .gauge { display: none; }
+  .page { width: calc(100% - 36px); }
+  .skills > div { grid-template-columns: 1fr; gap: 2px; }
+  section { padding: 10vh 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+/* Key phrases are bold with a black underline, so a first glance lands on them. */
+mark {
+  color: var(--ink);
+  font-weight: 650;
+  background: linear-gradient(var(--ink), var(--ink)) no-repeat left bottom / 0% 2px;
+  transition: background-size 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+/* The underline draws itself across once the phrase has scrolled into view. */
+mark.drawn { background-size: 100% 2px; }
+@media (prefers-reduced-motion: reduce) {
+  mark { background-size: 100% 2px; transition: none; }
+}
+
+/* Links inside a sentence: the key-phrase underline already marks them. */
+.jump { text-decoration: none; }

@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bryant Chick | Developer and Designer</title>
+    <meta name="description" content="Bryant Chick: UC Irvine Informatics (Human-Computer Interaction) graduate. Builder of Fat Bear Simulator, a live Roblox game, and the React dashboard that tracks it." />
+    <meta property="og:title" content="Bryant Chick | Developer and Designer" />
+    <meta property="og:description" content="UC Irvine Informatics (HCI) graduate, builder of Fat Bear Simulator." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/og.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <canvas id="water" aria-hidden="true"></canvas>
+
+    <header class="nav">
+      <a class="nav-name" href="#top">Bryant Chick</a>
+      <span class="switches">
+        <button type="button" class="mode" id="sound" aria-pressed="true">Sound on</button>
+        <button type="button" class="mode" id="mode" aria-pressed="true">Effects on</button>
+      </span>
+    </header>
+
+    <nav class="gauge" aria-label="Sections">
+      <a href="#top" data-stop="top">Top</a>
+      <a href="#about" data-stop="about">About</a>
+      <a href="#projects" data-stop="projects">Projects</a>
+      <a href="#experience" data-stop="experience">Experience</a>
+      <a href="#skills" data-stop="skills">Skills</a>
+      <a href="#contact" data-stop="contact">Contact</a>
+    </nav>
+
+    <main id="main" class="page">
+      <section class="hero" id="top">
+        <p class="label">Developer and designer · Irvine, CA</p>
+        <h1>Bryant<br />Chick</h1>
+        <p class="lede"><mark>I design and build interfaces</mark>, then ship them to real people.</p>
+      </section>
+
+      <section id="about">
+        <p class="label">About</p>
+        <h2>Hi! I'm a UC Irvine Informatics graduate who likes making things.</h2>
+        <p>
+          I specialized in <mark>Human-Computer Interaction</mark>. Most recently I shipped
+          <a class="jump" href="#fat-bear-simulator"><mark>Fat Bear Simulator</mark></a>, a live Roblox game that reached
+          <mark>6K weekly players within 2 weeks of launch</mark>, and built the
+          <a class="jump" href="#dashboard"><mark>React dashboard</mark></a> that tracks it in real time.
+        </p>
+        <p class="actions">
+          <a class="button" href="mailto:bryantrchick@gmail.com">Email me</a>
+          <a class="button" href="https://www.linkedin.com/in/bryant-chick/" target="_blank" rel="noreferrer">LinkedIn</a>
+          <a class="button" href="https://github.com/brychii" target="_blank" rel="noreferrer">GitHub</a>
+        </p>
+      </section>
+
+      <section id="projects">
+        <h2 class="label">Projects</h2>
+
+        <article class="project" id="dashboard">
+          <a class="photo" href="https://fatbear-game-dashboard.vercel.app" target="_blank" rel="noreferrer">
+            <img src="/images/dashboard.jpg" width="1500" height="914" alt="The Fat Bear game dashboard: a 3D bear in a river above live player counts" />
+          </a>
+          <p class="when">Dec. 2026</p>
+          <h3>Fat Bear Game Dashboard</h3>
+          <p>
+            A live dashboard for my Roblox game: players online, running servers, game-wide totals, leaderboards and a
+            weekly in-game election, around an interactive 3D scene built from the game's own models.
+          </p>
+          <ul class="points">
+            <li><mark>React and TypeScript</mark> front end, with custom hooks that poll Roblox APIs for real-time data.</li>
+            <li><mark>Serverless functions</mark> read the game's saved data through Roblox Open Cloud, with the API key kept on the server.</li>
+            <li>A telemetry script in the game adds up events across every server to power the totals and player charts.</li>
+            <li><mark>83 automated tests</mark> with Vitest and React Testing Library, run on every push by GitHub Actions.</li>
+          </ul>
+          <ul class="tags" aria-label="Built with">
+            <li>React</li>
+            <li>TypeScript</li>
+            <li>Three.js</li>
+            <li>Vercel</li>
+            <li>Vitest</li>
+          </ul>
+          <p class="links">
+            <a href="https://fatbear-game-dashboard.vercel.app" target="_blank" rel="noreferrer">Open the live site →</a>
+            <a href="https://github.com/brychii/fatbear-game-dashboard" target="_blank" rel="noreferrer">View the code →</a>
+          </p>
+        </article>
+
+        <article class="project" id="fat-bear-simulator">
+          <a class="photo" href="https://www.roblox.com/games/102293294473654/Fat-Bear-Simulator" target="_blank" rel="noreferrer">
+            <img src="/images/fatbear.jpg" width="1500" height="843" alt="Fat Bear Simulator thumbnail comparing a small bear on day 1 with a giant bear on day 100" />
+          </a>
+          <p class="when">Oct. 2026 – Present</p>
+          <h3>Fat Bear Simulator</h3>
+          <p>A live Roblox game about catching salmon and growing the fattest bear. <mark>6K weekly players within 2 weeks of launch.</mark></p>
+          <ul class="points">
+            <li>Shipped by directing AI coding agents (Claude Code, ChatGPT/Codex) through Roblox Studio and Blender MCP servers to implement <mark>450+ Luau scripts</mark>.</li>
+            <li>Worked iteratively: requirements and design specs for each feature, playtests and QA passes before every staged release, fixes prioritized from player feedback.</li>
+            <li>Designed a <mark>responsive UI in Figma</mark> for phone, tablet and desktop, with gamepad navigation and 36 px minimum tap targets.</li>
+            <li>Produced the 3D models, trailers and marketing shorts in Blender using Python-scripted scenes.</li>
+          </ul>
+          <ul class="tags" aria-label="Built with">
+            <li>Luau</li>
+            <li>Roblox Studio</li>
+            <li>Figma</li>
+            <li>Blender</li>
+            <li>Python</li>
+          </ul>
+          <p class="links">
+            <a href="https://www.roblox.com/games/102293294473654/Fat-Bear-Simulator" target="_blank" rel="noreferrer">Play it on Roblox →</a>
+          </p>
+        </article>
+
+        <article class="project">
+          <div class="photo square">
+            <img src="/images/pet.jpg" width="1500" height="1500" alt="Concept mockup of a handheld virtual pet: a small white device showing a dachshund on its screen" />
+          </div>
+          <p class="when">Dec. 2026 · In progress · Image is a concept mockup</p>
+          <h3>Handheld Virtual Pet</h3>
+          <p>
+            A Tamagotchi-style keychain pet I'm designing on an ESP32-S3 touchscreen board, with mechanical buttons, a
+            LiPo battery, a 3D-printed case, and firmware for step counting and touch interaction.
+          </p>
+          <ul class="tags" aria-label="Built with">
+            <li>ESP32-S3</li>
+            <li>Embedded</li>
+            <li>3D printing</li>
+          </ul>
+        </article>
+
+        <p class="also">Also, from UC Irvine coursework: a Spotify music browser in Angular, a sleep-tracking mobile app in Ionic, and an SVG widget toolkit in TypeScript.</p>
+      </section>
+
+      <section id="experience">
+        <h2 class="label">Experience</h2>
+
+        <article class="job">
+          <p class="when">Mar. 2025 – Jun. 2025 · Irvine, CA</p>
+          <h3>Supernova Academy Inc.</h3>
+          <p class="role">Intern, industry-sponsored capstone project</p>
+          <ul class="points">
+            <li><mark>Led a team of 4 students</mark> to build a 3D anatomy-education demo with an AI chatbot.</li>
+            <li>Designed and built the Python pipeline converting DICOM medical scans to STL to GLB, and the <mark>React and Three.js front end</mark> for a real-time 3D model explorer.</li>
+            <li>Contributed to the UI/UX and integration of the chatbot, which ran Llama 3.2 locally through Ollama.</li>
+            <li>The demo was presented at tech showcases across China and East Asia alongside Supernova Academy's other projects.</li>
+          </ul>
+        </article>
+
+        <article class="job">
+          <p class="when">Jan. 2022 – May 2022 · Moorpark, CA</p>
+          <h3>Moorpark College AR Campus Project</h3>
+          <p class="role">Intern</p>
+          <ul class="points">
+            <li>Built <mark>backend logic in C++</mark>, on a 7-person interdisciplinary team, for an AR app that shows locations and trivia in real time as students walk the campus.</li>
+            <li>Designed and developed the website that hosts the app, using HTML and JavaScript.</li>
+          </ul>
+        </article>
+
+        <article class="job">
+          <p class="when">Oct. 2021 – Apr. 2022 · Moorpark, CA</p>
+          <h3>Un1teee</h3>
+          <p class="role">Security and Customer Relations Intern</p>
+          <ul class="points">
+            <li>Onboarded 4 clients in person: configured company software, assessed security and compliance needs, and led security-awareness talks.</li>
+            <li>Configured healthcare clients' systems for <mark>HIPAA compliance</mark> and prepared them for clinical trials under Good Clinical Practice (GCP).</li>
+            <li>Provided <mark>technical support to 30+ remote clients</mark> and coordinated with 20+ contractors worldwide; client satisfaction rose 12% in surveys.</li>
+          </ul>
+        </article>
+      </section>
+
+      <section id="skills">
+        <h2 class="label">Skills and education</h2>
+        <dl class="skills">
+          <div>
+            <dt>Languages</dt>
+            <dd>TypeScript, JavaScript, Python, Java, C++, Swift, R, Luau, HTML, CSS</dd>
+          </div>
+          <div>
+            <dt>Front end and 3D</dt>
+            <dd>React, Three.js, Angular, Ionic, Vite, responsive design, accessibility, Blender</dd>
+          </div>
+          <div>
+            <dt>Back end and tools</dt>
+            <dd>Serverless functions (Vercel), REST APIs, Roblox Open Cloud, Git, Figma, Roblox Studio, Ollama</dd>
+          </div>
+          <div>
+            <dt>Spoken languages</dt>
+            <dd>English, Mandarin Chinese</dd>
+          </div>
+          <div>
+            <dt>UC Irvine</dt>
+            <dd><mark>B.S. in Informatics</mark>, specialization in Human-Computer Interaction. Dec. 2026.</dd>
+          </div>
+          <div>
+            <dt>Moorpark College</dt>
+            <dd>Associate Degree in Computer Science. 2021 – 2023.</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section id="contact" class="contact">
+        <p class="label">Contact</p>
+        <h2>Let's talk.</h2>
+        <p>I'm looking for a <mark>full-time role in software development or design</mark>. Email is the fastest way to reach me.</p>
+        <p class="actions">
+          <a class="button" href="mailto:bryantrchick@gmail.com">bryantrchick@gmail.com</a>
+          <a class="button" href="https://www.linkedin.com/in/bryant-chick/" target="_blank" rel="noreferrer">LinkedIn</a>
+          <a class="button" href="https://github.com/brychii" target="_blank" rel="noreferrer">GitHub</a>
+        </p>
+        <p class="label small">© 2026 Bryant Chick</p>
+      </section>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
