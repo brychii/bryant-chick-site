@@ -418,7 +418,7 @@ export function createBear(ctx: BearContext) {
   // -------------------------------------------------------------------------
   // What he is doing
   // -------------------------------------------------------------------------
-  const anchor = document.querySelectorAll<HTMLElement>('.project')[1] ?? null // the Fat Bear Simulator write-up
+  const anchor = document.getElementById('fat-bear-simulator') // the Fat Bear Simulator write-up
   const column = document.getElementById('main') // the column of text: he stays right of it
 
   const state = {
