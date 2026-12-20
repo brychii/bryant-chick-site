@@ -254,24 +254,24 @@ export const SURFACE_FRAGMENT = /* glsl */ `
 
     // Glacier water takes out red first, more so towards the edges.
     vec2 centred = vUv - 0.5;
-    float depth = 0.50 + dot(centred, centred) * 1.7;
+    float depth = (0.50 + dot(centred, centred) * 1.7) * (1.0 - 0.5 * textSide);
     color *= mix(vec3(1.0), vec3(0.62, 0.90, 0.92), depth);
 
     // Sunlight net on the bed, drifting downstream and pushed around by ripples.
     vec2 cp = vec2(bent.x * uAspect, bent.y - uScroll) * 4.2 + slope * 22.0 + vec2(0.0, uTime * 0.35);
     float net = caustics(cp, uTime * 0.55) * 0.55 + caustics(cp * 1.6 + 11.0, uTime * 0.4 + 3.0) * 0.3;
-    net *= (1.0 - 0.85 * lens) * (1.0 - 0.6 * uSea) * (1.0 - 0.4 * uCalm) * (1.0 - 0.55 * textSide);
+    net *= (1.0 - 0.85 * lens) * (1.0 - 0.6 * uSea) * (1.0 - 0.4 * uCalm) * (1.0 - 0.8 * textSide);
     color += color * net * 0.85 + vec3(0.9, 1.0, 0.95) * net * 0.06;
 
     // Ripple crests catch the light; troughs go darker.
     float crest = (hL + hR + hD + hU) * 0.25 - texture2D(uWater, vUv).r;
-    color += vec3(1.0) * clamp(-crest * 22.0, 0.0, 0.6) * (1.0 - 0.5 * textSide);
+    color += vec3(1.0) * clamp(-crest * 22.0, 0.0, 0.6) * (1.0 - 0.8 * textSide);
 
     // Glints: a sharp highlight where the surface tilts towards the sun.
     vec3 normal = normalize(vec3(-slope * 34.0, 1.0));
     vec3 sun = normalize(vec3(-0.45, 0.55, 0.7));
     float glint = pow(max(dot(normal, normalize(sun + vec3(0.0, 0.0, 1.0))), 0.0), 140.0);
-    color += vec3(1.0, 0.99, 0.95) * glint * 0.85 * (1.0 - 0.7 * textSide);
+    color += vec3(1.0, 0.99, 0.95) * glint * 0.85 * (1.0 - 0.9 * textSide);
 
     // The mountains, reflected upside down in the water at the head of the river.
     // They ride away as the page scrolls downstream.
@@ -281,8 +281,8 @@ export const SURFACE_FRAGMENT = /* glsl */ `
     float far = smoothstep(-0.004, 0.004, away - (1.0 - ridge(r.x * uAspect, 0.10, 0.40, 4.0)));
     float near = smoothstep(-0.004, 0.004, away - (1.0 - ridge(r.x * uAspect, 0.02, 0.30, 9.0)));
     float fade = smoothstep(0.52, 0.74, away);
-    color = mix(color, vec3(0.50, 0.63, 0.66), far * 0.38 * fade);
-    color = mix(color, vec3(0.16, 0.27, 0.30), near * 0.66 * fade * (1.0 - 0.45 * textSide)); // the dark ridge is softer behind the writing
+    color = mix(color, vec3(0.50, 0.63, 0.66), far * 0.38 * fade * (1.0 - 0.85 * textSide)); // faint behind the writing
+    color = mix(color, vec3(0.16, 0.27, 0.30), near * 0.66 * fade * (1.0 - 0.85 * textSide)); // the dark ridge is faint behind the writing
     // Pale sky between the peaks.
     color = mix(color, vec3(0.93, 0.95, 0.93), (1.0 - far) * fade * 0.10);
 
@@ -297,7 +297,7 @@ export const SURFACE_FRAGMENT = /* glsl */ `
     // The sea: the bed falls away into blue, and long swells roll through.
     float brightness = dot(color, vec3(0.3, 0.5, 0.2));
     // The writing stays on a pale shelf of sand; the deep water is out beyond it.
-    float offShelf = mix(0.22, 1.0, smoothstep(uTextEdge - 0.08, uTextEdge + 0.2, vUv.x));
+    float offShelf = mix(0.05, 1.0, smoothstep(uTextEdge - 0.08, uTextEdge + 0.2, vUv.x));
     color = mix(color, vec3(0.06, 0.30, 0.47) * (0.50 + brightness * 0.9), uSea * 0.72 * offShelf * (1.0 - lens));
     float roll = sin((vUv.y * 4.0 + vUv.x * 1.2) * 3.0 + uTime * 0.7 + noise(vUv * 4.0 + uTime * 0.05) * 3.0);
     color += vec3(0.55, 0.75, 0.85) * smoothstep(0.72, 1.0, roll) * 0.12 * uSea;

@@ -29,6 +29,9 @@ const RATIOS = [1.5, 1.25, 1, 0.8]
 let ratioIndex = Math.max(0, RATIOS.findIndex((ratio) => ratio <= Math.min(window.devicePixelRatio, phone ? 1.25 : 1.5)))
 // How sharply the page's text is painted onto the riverbed (see mirror.ts).
 const INK_RATIO = Math.min(window.devicePixelRatio, 1.5)
+// `?sharp` in the address keeps the river at full sharpness even on a slow
+// computer. Used when measuring text contrast, so the result is not blurred.
+const HOLD_SHARPNESS = new URLSearchParams(location.search).has('sharp')
 const SIM_HEIGHT = phone ? 256 : 384
 const FISH_COUNT = phone ? 6 : 9
 const VIEW_HEIGHT = 10 // the river is this many units tall on screen; the width follows the window
@@ -502,6 +505,21 @@ function buildRiver() {
   for (const image of page.querySelectorAll('img')) {
     if (!image.complete) image.addEventListener('load', () => (mirror.measure(), layStrokes(), forgetTiles()))
   }
+  // The page's layout can change without the window changing size: a visitor's
+  // own text-spacing or font settings, a reader extension, a late font. When it
+  // does, the painted copy is measured and painted again so it still matches.
+  let relayoutPending = 0
+  const relayout = () => {
+    cancelAnimationFrame(relayoutPending)
+    relayoutPending = requestAnimationFrame(() => {
+      mirror.measure()
+      layStrokes()
+      forgetTiles()
+      tilesNeeded = Math.ceil(document.documentElement.scrollHeight / tileHeight)
+    })
+  }
+  new ResizeObserver(relayout).observe(page)
+  new MutationObserver(relayout).observe(document.head, { childList: true, subtree: true, characterData: true })
   // The keyboard focus ring is painted into the tiles (the real one is on see-through HTML).
   let focusBand: { top: number; bottom: number } | null = null
   document.addEventListener('focusin', () => {
@@ -848,7 +866,7 @@ function buildRiver() {
     // under water anyway, and smooth matters more than crisp.
     frameMs += (elapsed - frameMs) * 0.1
     slowFrames = clock > 2 && frameMs > 24 ? slowFrames + 1 : Math.max(0, slowFrames - 1)
-    if (slowFrames > 40 && ratioIndex < RATIOS.length - 1) {
+    if (slowFrames > 40 && ratioIndex < RATIOS.length - 1 && !HOLD_SHARPNESS) {
       ratioIndex++
       slowFrames = 0
       sharpen()
@@ -1013,14 +1031,12 @@ function setMode(mode: 'river' | 'plain') {
   html.classList.toggle('river', mode === 'river')
   html.classList.toggle('plain', mode === 'plain')
   modeButton.textContent = mode === 'river' ? 'Effects on' : 'Effects off'
-  modeButton.setAttribute('aria-pressed', String(mode === 'river'))
   if (mode === 'river') river?.start()
   else river?.stop()
   sound.setPlaying(mode === 'river')
 }
 function showSound() {
   soundButton.textContent = sound.enabled ? 'Sound on' : 'Sound off'
-  soundButton.setAttribute('aria-pressed', String(sound.enabled))
 }
 soundButton.addEventListener('click', () => {
   sound.setEnabled(!sound.enabled)
@@ -1031,9 +1047,30 @@ showSound()
 window.addEventListener('keydown', () => sound.unlock(), { once: true })
 window.addEventListener('pointerdown', () => sound.unlock(), { once: true })
 
-modeButton.addEventListener('click', () => setMode(html.classList.contains('river') ? 'plain' : 'river'))
+modeButton.addEventListener('click', () => {
+  const mode = html.classList.contains('river') ? 'plain' : 'river'
+  setMode(mode)
+  // Only a choice the visitor made is remembered, so a device setting can still decide next time if they never chose.
+  try {
+    localStorage.setItem('effects', mode === 'river' ? 'on' : 'off')
+  } catch {
+    // storage can be blocked; the choice then lasts for this visit only
+  }
+})
 // People who ask their device for less motion start on the plain page.
-setMode(matchMedia('(prefers-reduced-motion: reduce)').matches ? 'plain' : 'river')
+// Start as the visitor left it last time. Otherwise start plain for people who
+// ask their device for less motion, or who use forced colours (Windows High
+// Contrast): their colours can't reach text painted onto the riverbed.
+{
+  let saved: string | null = null
+  try {
+    saved = localStorage.getItem('effects')
+  } catch {
+    // no storage: fall back on the device settings
+  }
+  const prefersPlain = matchMedia('(prefers-reduced-motion: reduce)').matches || matchMedia('(forced-colors: active)').matches
+  setMode(saved === 'off' || (saved === null && prefersPlain) ? 'plain' : 'river')
+}
 
 // ---------------------------------------------------------------------------
 // Highlights in the plain version: the same sweep, done by CSS

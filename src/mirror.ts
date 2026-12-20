@@ -6,11 +6,20 @@
 // `w` is the width the page gave the word. A canvas can pick a slightly
 // different font or ignore letter spacing, so each word is squeezed or
 // stretched to exactly that width when it is drawn, and never runs into the next.
-interface Word { text: string; x: number; y: number; w: number; font: string; color: string }
+interface Word { text: string; x: number; y: number; w: number; font: string; color: string; small?: boolean }
 interface Box { x: number; y: number; w: number; h: number; radius: number; fill: string; stroke: string; strokeWidth: number }
 interface Rule { x: number; y: number; w: number; color: string }
 interface Picture { image: HTMLImageElement; x: number; y: number; w: number; h: number }
 interface Rect { x: number; y: number; w: number; h: number }
+
+// Water lightens and softens whatever lies under it, so the painted copy of
+// the text is inked darker than the page's own colours to stay as readable.
+function deepen(color: string, small = false) {
+  const m = color.match(/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/)
+  if (!m) return color
+  const k = small ? 0.25 : 0.32
+  return `rgba(${Math.round(+m[1] * k)}, ${Math.round(+m[2] * k)}, ${Math.round(+m[3] * k)}, ${m[4] ?? 1})`
+}
 
 const visible = (color: string) => color !== 'transparent' && !/,\s*0\)$/.test(color)
 const PAPER = '#f6f3ea' // the pale border round a photograph, and the card under anything that pops out
@@ -28,6 +37,16 @@ export function createMirror(root: HTMLElement, pixelRatio: number) {
   // Read where everything is. Positions are kept relative to the whole
   // document, so scrolling only needs a redraw, not a re-measure.
   function measure() {
+    // With effects on, the real page is see-through (see style.css). Measure it
+    // with its normal colours showing, so the painted copy gets the right ones.
+    document.documentElement.classList.add('measuring')
+    try {
+      measureNow()
+    } finally {
+      document.documentElement.classList.remove('measuring')
+    }
+  }
+  function measureNow() {
     width = window.innerWidth
     height = window.innerHeight
     const top = window.scrollY
@@ -68,7 +87,11 @@ export function createMirror(root: HTMLElement, pixelRatio: number) {
     for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
       if (!node.data.trim() || !node.parentElement) continue
       const style = getComputedStyle(node.parentElement)
-      const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+      // Small type (the capitals labels, tags and buttons) is painted a step heavier
+      // and darker: under the water thin strokes lose the most contrast.
+      const small = parseFloat(style.fontSize) < 14
+      const weight = small ? Math.min(900, (parseInt(style.fontWeight) || 400) + 150) : style.fontWeight
+      const font = `${style.fontStyle} ${weight} ${style.fontSize} ${style.fontFamily}`
       const upper = style.textTransform === 'uppercase'
       const spaced = style.letterSpacing !== 'normal' && parseFloat(style.letterSpacing) > 0.5
       const marked = node.parentElement.closest('mark') !== null // a key phrase
@@ -92,9 +115,9 @@ export function createMirror(root: HTMLElement, pixelRatio: number) {
             range.setStart(node, match.index + at)
             range.setEnd(node, match.index + at + 1)
             const letter = range.getClientRects()[0]
-            if (letter) words.push({ text: text[at], x: letter.left, y: middle, w: 0, font, color: style.color })
+            if (letter) words.push({ text: text[at], x: letter.left, y: middle, w: 0, font, color: style.color, small })
           }
-        } else words.push({ text, x: rect.left, y: middle, w: rect.width, font, color: style.color })
+        } else words.push({ text, x: rect.left, y: middle, w: rect.width, font, color: style.color, small })
         if (line && Math.abs(rect.top - line.top) < 3) line.right = rect.right
         else {
           endLine()
@@ -168,7 +191,7 @@ export function createMirror(root: HTMLElement, pixelRatio: number) {
     for (const word of words) {
       if (!inside(word.x, word.y - 2, 4, 4)) continue
       to.font = word.font
-      to.fillStyle = word.color
+      to.fillStyle = deepen(word.color, word.small)
       const natural = word.w > 0 ? to.measureText(word.text).width : 0
       if (natural > 0 && Math.abs(natural - word.w) > 0.3) {
         to.save()

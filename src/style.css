@@ -36,7 +36,7 @@ img { display: block; width: 100%; height: auto; }
 html.plain #sound { display: none; } /* the plain page is silent */
 
 .gauge { position: fixed; right: clamp(14px, 3vw, 40px); top: 50%; transform: translateY(-50%); z-index: 20; display: grid; gap: 14px; text-align: right; padding: 16px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.72); }
-.gauge a { display: block; font-size: 10px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; text-decoration: none; color: rgba(15, 36, 40, 0.55); transition: color 0.2s; }
+.gauge a { display: block; font-size: 10px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; text-decoration: none; color: var(--ink-2); transition: color 0.2s; }
 .gauge a:hover, .gauge a.here { color: var(--ink); }
 .gauge a.here::after { content: ''; display: block; height: 1px; margin-top: 4px; background: var(--ink); }
 
@@ -79,7 +79,21 @@ p { max-width: 36em; }
 .contact { min-height: 80vh; }
 
 /* ---------- River version: the HTML is see-through; its ink is under the water ---------- */
-html.river .page { opacity: 0; }
+/* The real page stays in place but draws nothing of its own: its text is
+   painted onto the riverbed instead. Text is made transparent rather than the
+   whole page hidden, so that selecting text and find-in-page still show their
+   highlights. (While main.ts measures the page it adds .measuring, so the real
+   colours can be read.) */
+html.river:not(.measuring) .page, html.river:not(.measuring) .page * {
+  color: transparent !important;
+  text-decoration-color: transparent !important;
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html.river:not(.measuring) .page img { opacity: 0; }
+html.river .page ::selection { background: rgba(37, 125, 224, 0.32); color: transparent; }
+html.river .page :focus-visible { outline: none; } /* the focus ring is painted on the riverbed */
 html.river body { cursor: crosshair; }
 html.river .page a, html.river .page button { cursor: pointer; }
 
@@ -114,3 +128,26 @@ mark.drawn { background-size: 100% 2px; }
 
 /* Links inside a sentence: the key-phrase underline already marks them. */
 .jump { text-decoration: none; }
+
+/* ---------- The accessibility report page (accessibility.html) ---------- */
+.report-nav { padding: 22px clamp(18px, 6vw, 84px) 0; }
+.report-nav .nav-name { font-size: 12px; }
+.page.report { width: min(900px, 100% - 36px); padding-top: 6vh; }
+.report section { padding: 5vh 0 0; }
+.report .report-title { font-size: clamp(34px, 5.2vw, 56px); line-height: 1.08; letter-spacing: -0.03em; margin: 0; }
+.report h2 { font-size: clamp(24px, 3vw, 30px); margin-bottom: 14px; }
+.report .lede { max-width: 40em; }
+.report a { text-decoration: underline; text-underline-offset: 2px; }
+.report .nav-name, .report-nav .nav-name { text-decoration: none; }
+.report .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 24px; margin: 28px 0 0; padding: 16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.report .facts dt { font-size: 11px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-2); }
+.report .facts dd { margin: 2px 0 0; }
+.report .points li { color: var(--ink); }
+.report .note { font-size: 14px; color: var(--ink-2); margin-top: 14px; }
+.table-wrap { overflow-x: auto; margin-top: 8px; }
+.report table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.5; }
+.report th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-2); padding: 0 14px 10px 0; border-bottom: 1px solid var(--ink); }
+.report td { vertical-align: top; padding: 10px 14px 10px 0; border-bottom: 1px solid var(--line); }
+.report td:first-child { font-weight: 500; min-width: 11em; }
+.report td em { font-style: normal; font-weight: 650; }
+.table-wrap:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }

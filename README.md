@@ -7,6 +7,7 @@ The page is ordinary HTML. Behind it, a WebGL scene draws a river seen from abov
 - **Effects off** shows the same page with no animation. Visitors who ask their device for reduced motion start there.
 - **Sound on / off** toggles the river sounds, all made in code with the Web Audio API.
 - Links, keyboard navigation and screen readers use the real page, which sits invisibly over the art.
+- It has been audited against WCAG 2.2 AA: see the [accessibility report](https://bryant-chick-site.vercel.app/accessibility) (`accessibility.html`).
 
 ## Run it
 
