@@ -257,14 +257,18 @@ function buildRiver() {
     size: number
     leap: number // 0 when swimming; counts 0..1 through a jump
     goneUntil: number // caught by the bear: hidden until this time
-    rainbow: boolean // the very rare one: it joins the school, and the bear can't resist it
+    rainbow: boolean // the very rare one: it joins the school, and the bear can't resist it (a big evolution)
+    gold: boolean // the rare one: it joins the school too, and the bear eats it to grow a step
   }
-  // The rainbow salmon waits out of sight until its time comes. `?rainbow` in the address brings it at once.
+  // The golden and rainbow salmon wait out of sight until their time comes, join
+  // the school, and stay until the bear eats them. `?gold` or `?rainbow` in the
+  // address brings one at once.
   const rainbowTime = { value: 0 }
-  let rainbowNext = new URLSearchParams(location.search).has('rainbow') ? 3 : 70 + Math.random() * 40
-  let rainbowOut = false
-  // The rare golden salmon. It follows nobody: it just drifts through.
-  const golden = { model: null as THREE.Object3D | null, shadow: null as THREE.Mesh | null, time: { value: 0 }, active: false, x: 0, y: 0, next: 9 }
+  const asked = new URLSearchParams(location.search)
+  const specials = {
+    gold: { next: asked.has('gold') ? 3 : 20 + Math.random() * 15, out: false, wait: () => 25 + Math.random() * 20 },
+    rainbow: { next: asked.has('rainbow') ? 3 : 70 + Math.random() * 40, out: false, wait: () => 120 + Math.random() * 90 },
+  }
   const school: Fish[] = []
 
   // A soft dark smudge to lie under each fish as its shadow.
@@ -376,29 +380,24 @@ function buildRiver() {
         leap: 0,
         goneUntil: 0,
         rainbow: false,
+        gold: false,
       })
     }
 
-    // The rainbow salmon is one more member of the school, kept away until it is due.
-    {
+    // The golden and rainbow salmon are members of the school too, kept away until they are due.
+    for (const kind of ['gold', 'rainbow'] as const) {
       const time = { value: 0 }
-      const { model, shadow } = makeSalmon(time, 'rainbow')
-      const fishSize = scale * 1.2
+      const { model, shadow } = makeSalmon(time, kind)
+      const fishSize = scale * (kind === 'gold' ? 1.25 : 1.2)
       model.scale.setScalar(fishSize)
       model.visible = shadow.visible = false
       school.push({
         model, shadow, time,
         position: new THREE.Vector2(), velocity: new THREE.Vector2(0, 1), heading: -Math.PI / 2,
-        depth: 1.3, slot: new THREE.Vector2(0.4, 0.9), wander: 0, speedBoost: 0,
-        size: fishSize, leap: 0, goneUntil: Infinity, rainbow: true,
+        depth: 1.3, slot: new THREE.Vector2(kind === 'gold' ? -0.5 : 0.4, 0.9), wander: 0, speedBoost: 0,
+        size: fishSize, leap: 0, goneUntil: Infinity, rainbow: kind === 'rainbow', gold: kind === 'gold',
       })
     }
-
-    const gold = makeSalmon(golden.time, 'gold')
-    gold.model.scale.setScalar(scale * 1.35)
-    gold.model.visible = gold.shadow.visible = false
-    golden.model = gold.model
-    golden.shadow = gold.shadow
   })
 
   // --- The bear -------------------------------------------------------------
@@ -673,16 +672,18 @@ function buildRiver() {
 
     rainbowTime.value = clock * 0.22
     for (const fish of school) {
-      // The rainbow salmon: it turns up rarely, and once the bear has eaten it, it is a long while before another.
-      if (fish.rainbow) {
+      // The golden and rainbow salmon: they turn up now and then, and once the
+      // bear has eaten one, it is a while before another (a long while for the rainbow).
+      const special = fish.rainbow ? specials.rainbow : fish.gold ? specials.gold : null
+      if (special) {
         if (fish.goneUntil === Infinity) {
-          if (rainbowOut) {
-            rainbowOut = false
-            rainbowNext = clock + 120 + Math.random() * 90
+          if (special.out) {
+            special.out = false
+            special.next = clock + special.wait()
           }
-          if (clock > rainbowNext && zones.sea < 0.4) {
+          if (clock > special.next && zones.sea < 0.4) {
             fish.goneUntil = 0 // it swims in from upstream like any newcomer
-            rainbowOut = true
+            special.out = true
             sound.chime()
           }
         } else if (Math.random() < dt * 6) {
@@ -800,39 +801,6 @@ function buildRiver() {
     }
   }
 
-  // The golden salmon: every so often it comes down from upstream, crosses
-  // the screen and is gone.
-  function moveGolden(dt: number, carried: number) {
-    if (!golden.model || !golden.shadow) return
-    if (!golden.active) {
-      if (clock < golden.next || zones.sea > 0.4) return
-      golden.active = true
-      const room = viewWidth / 2 - Math.max(stoneLeft, -viewWidth / 2)
-      golden.x = viewWidth / 2 - room * (0.2 + Math.random() * 0.6)
-      golden.y = -VIEW_HEIGHT / 2 - 1.5
-      golden.model.visible = golden.shadow.visible = true
-      sound.chime()
-    }
-    golden.y += 1.25 * dt - carried * 0.45
-    const sway = Math.cos(clock * 1.1) * 0.55
-    golden.x = Math.max(stoneLeft + 0.4, golden.x + sway * dt)
-    golden.time.value -= dt * 9
-    golden.model.position.set(golden.x, 1.5, golden.y)
-    golden.model.rotation.y = Math.atan2(-1.25, sway)
-    golden.shadow.position.set(golden.x + 0.5, 0.03, golden.y + 0.62)
-    golden.shadow.rotation.z = golden.model.rotation.y
-    // It glitters: a thread of tiny rings where it passes.
-    if (Math.random() < dt * 7) {
-      const at = toScreen(new THREE.Vector2(golden.x, golden.y))
-      addDrop(at.x, at.y, 0.012, 0.03)
-    }
-    if (Math.abs(golden.y) > VIEW_HEIGHT / 2 + 2.5) {
-      golden.active = false
-      golden.model.visible = golden.shadow.visible = false
-      golden.next = clock + 24 + Math.random() * 20
-    }
-  }
-
   const bear = createBear({
     world,
     above,
@@ -915,7 +883,6 @@ function buildRiver() {
     if (Math.abs(carried) > 0.25) addDrop(Math.random(), Math.random(), 0.05, 0.02 * Math.sign(carried))
 
     moveFish(dt, carried)
-    moveGolden(dt, carried)
     bear.update(dt)
 
     stepWater()

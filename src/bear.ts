@@ -25,7 +25,8 @@ export interface Swimmer {
   velocity: THREE.Vector2
   speedBoost: number // set to 1 to make it bolt
   goneUntil: number // set to a time on the clock to remove it until then (caught); Infinity means eaten for good
-  rainbow?: boolean // the rare rainbow salmon: he always goes for it, and it makes him grow
+  rainbow?: boolean // the very rare rainbow salmon: he always goes for it, and it makes him grow a lot
+  gold?: boolean // the rare golden salmon: he goes for it too, and it makes him grow a step
 }
 
 export interface BearContext {
@@ -45,9 +46,8 @@ export interface BearContext {
 }
 
 // The game's own growth table (from its BearRig): at each stage the bear has
-// an overall size and a width multiplier. He starts at stage 4 and each
-// rainbow salmon moves him up one. The stages have no names here on purpose.
-const STAGES = [
+// an overall size and a width multiplier. The stages have no names here on purpose.
+const GAME_STAGES = [
   [1, 1],
   [1.08, 1.06],
   [1.18, 1.14],
@@ -57,8 +57,17 @@ const STAGES = [
   [2.03, 1.69],
   [2.45, 1.85],
 ]
-const FIRST_STAGE = 4
+// Here each game stage is split in two, so he can grow in smaller steps. He
+// starts at the game's stage 4; a golden salmon moves him up one step, and a
+// rainbow salmon three (a super evolution).
+const STAGES = GAME_STAGES.flatMap(([scale, fat], index) => {
+  const next = GAME_STAGES[index + 1]
+  return next ? [[scale, fat], [(scale + next[0]) / 2, (fat + next[1]) / 2]] : [[scale, fat]]
+})
+const FIRST_STAGE = 8
 const LAST_STAGE = STAGES.length - 1
+const GOLD_STEPS = 1
+const RAINBOW_STEPS = 3
 const LEAN = 0.7 // how far he leans up the screen, per unit of height
 const WATER = 0.26 // depth of the water where he stands, in river units: up to his knees
 const SIT = 1.12 // how far he rears back to sit and eat: 64 degrees, as in the game's SitEat emote
@@ -66,6 +75,7 @@ const BITES = [0.85, 1.4, 1.95] // when, in seconds after he starts to sit, each
 const EAT_END = 2.6
 // A salmon's own colours, for the crumbs that fly off when he bites it.
 const CRUMBS = [0xe893a1, 0xa04b6d, 0xf6d4c7, 0xdf8a98]
+const GOLD_CRUMBS = [0xffc928, 0xffe27a, 0xd99a12, 0xfff3c4]
 
 type Mode =
   | 'idle' // standing, watching the fish
@@ -76,7 +86,7 @@ type Mode =
   | 'eat' // sitting up, salmon between his paws, three bites
   | 'shake' // shaking the water off
   | 'miss' // nothing caught: a cross little head shake
-  | 'evolve' // after a rainbow salmon: he glows, flickers, and comes out a size bigger
+  | 'evolve' // after a golden or rainbow salmon: he glows, flickers, and comes out bigger
 
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle))
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value))
@@ -93,7 +103,8 @@ export function createBear(ctx: BearContext) {
   // -------------------------------------------------------------------------
   const tint = new THREE.Color(1, 1, 1) // the colour of the daylight, matched to the water's
   const time = { value: 0 }
-  const glow = { value: 0 } // 0..1: how far he is washed out to white while he grows
+  const glow = { value: 0 } // 0..1: how far he is washed out to the glow colour while he grows
+  const glowColour = { value: new THREE.Color(1, 1, 1) } // white-gold, or cycling colours in a super evolution
 
   // The game's flat-shaded look, plus three things done in the shader: only
   // one side of the waterline is drawn, fur is darker where it is wet with a
@@ -109,12 +120,13 @@ export function createBear(ctx: BearContext) {
         shader.uniforms.uTint = { value: tint }
         shader.uniforms.uTime = time
         shader.uniforms.uGlow = glow
+        shader.uniforms.uGlowColour = glowColour
         shader.vertexShader = shader.vertexShader
           .replace('#include <common>', '#include <common>\nvarying vec3 vRiver;')
           .replace('#include <project_vertex>', '#include <project_vertex>\nvRiver = (modelMatrix * vec4(transformed, 1.0)).xyz;')
         const water = WATER.toFixed(3)
         shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', '#include <common>\nvarying vec3 vRiver;\nuniform vec3 uTint;\nuniform float uTime;\nuniform float uGlow;')
+          .replace('#include <common>', '#include <common>\nvarying vec3 vRiver;\nuniform vec3 uTint;\nuniform float uTime;\nuniform float uGlow;\nuniform vec3 uGlowColour;')
           .replace(
             '#include <clipping_planes_fragment>',
             side === 'above' ? `if (vRiver.y < ${water}) discard;` : `if (vRiver.y > ${water} + 0.02) discard;`,
@@ -133,10 +145,10 @@ export function createBear(ctx: BearContext) {
                  gl_FragColor.rgb *= uTint;
                  float lap = sin(vRiver.x * 21.0 + uTime * 3.1) * sin(vRiver.z * 17.0 - uTime * 2.3) * 0.022;
                  gl_FragColor.rgb = mix(vec3(0.93, 0.97, 0.98) * uTint, gl_FragColor.rgb, smoothstep(0.03, 0.055, up + lap)); // foam
-                 gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0), uGlow);`
+                 gl_FragColor.rgb = mix(gl_FragColor.rgb, uGlowColour, uGlow);`
               : `#include <opaque_fragment>
                  gl_FragColor.rgb *= mix(0.8, 1.0, clamp(vRiver.y / ${water}, 0.0, 1.0)); // darker with depth
-                 gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0), uGlow * 0.7);`,
+                 gl_FragColor.rgb = mix(gl_FragColor.rgb, uGlowColour, uGlow * 0.7);`,
           )
       }
       material.customProgramCacheKey = () => 'bear-' + side
@@ -197,10 +209,11 @@ export function createBear(ctx: BearContext) {
     heldSized?.scale.setScalar(build.fish / salmonLength)
     measured = '' // his room to roam depends on his size
   }
-  // How big he was left last time (each rainbow salmon he has eaten made him one stage bigger).
+  // How big he was left last time (each golden or rainbow salmon he has eaten made him bigger).
   let stage = FIRST_STAGE
   try {
-    const saved = Number(localStorage.getItem('bearStage'))
+    let saved = Number(localStorage.getItem('bearSize') ?? NaN)
+    if (!Number.isInteger(saved)) saved = Number(localStorage.getItem('bearStage') ?? NaN) * 2 // saved before the steps were split
     if (Number.isInteger(saved) && saved >= FIRST_STAGE && saved <= LAST_STAGE) stage = saved
   } catch {
     // no storage here: he just starts at his usual size
@@ -368,6 +381,7 @@ export function createBear(ctx: BearContext) {
   upperGroup.add(held)
   const bitten = { value: 1 } // how much of the salmon is left, from the tail: 1 is all of it
   const striped = { value: 0 } // 1 for a rainbow salmon
+  const gilded = { value: 0 } // 1 for a golden salmon
   new GLTFLoader().load('/models/PinkSalmon.glb', (gltf) => {
     const salmon = gltf.scene
     const box = new THREE.Box3().setFromObject(salmon)
@@ -389,11 +403,12 @@ export function createBear(ctx: BearContext) {
       material.onBeforeCompile = (shader) => {
         shader.uniforms.uBitten = bitten
         shader.uniforms.uStriped = striped
+        shader.uniforms.uGilded = gilded
         shader.vertexShader = shader.vertexShader
           .replace('#include <common>', '#include <common>\nvarying float vAlong;')
           .replace('#include <begin_vertex>', `#include <begin_vertex>\nvAlong = (dot(vec3(${lengthways}), position) + ${(e[12] - box.min.x).toFixed(4)}) / ${size.x.toFixed(4)}; // 0 tail .. 1 nose`)
         shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', '#include <common>\nvarying float vAlong;\nuniform float uBitten;\nuniform float uStriped;')
+          .replace('#include <common>', '#include <common>\nvarying float vAlong;\nuniform float uBitten;\nuniform float uStriped;\nuniform float uGilded;')
           .replace('#include <clipping_planes_fragment>', 'if (vAlong > uBitten) discard;')
           .replace(
             '#include <color_fragment>',
@@ -401,7 +416,8 @@ export function createBear(ctx: BearContext) {
               ? '#include <color_fragment>'
               : `#include <color_fragment>
                  vec3 stripes = 0.5 + 0.5 * cos(6.2832 * (vAlong * 1.2 + vec3(0.0, 0.33, 0.67)));
-                 diffuseColor.rgb = mix(diffuseColor.rgb, stripes * (0.45 + diffuseColor.g), uStriped * 0.85);`,
+                 diffuseColor.rgb = mix(diffuseColor.rgb, stripes * (0.45 + diffuseColor.g), uStriped * 0.85);
+                 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.79, 0.16) * (0.7 + dot(diffuseColor.rgb, vec3(0.2))), uGilded);`,
           )
       }
       material.customProgramCacheKey = () => 'held-salmon-' + face
@@ -439,7 +455,10 @@ export function createBear(ctx: BearContext) {
     prey: null as Swimmer | null,
     from: new THREE.Vector2(), // a pounce goes from here...
     to: new THREE.Vector2(), // ...to here (relative to home)
-    sure: false, // the prey is a rainbow salmon: he cannot miss it
+    sure: false, // the prey is a golden or rainbow salmon: he cannot miss it
+    meal: 'pink' as 'pink' | 'gold' | 'rainbow', // what he caught
+    target: 0, // while growing: the stage he is growing to
+    echo: 0, // a super evolution's second burst: counts down to it
     caught: false,
     bites: 0,
     pet: 0, // counts 1..0 through the happy hop he does when tapped
@@ -566,10 +585,12 @@ export function createBear(ctx: BearContext) {
       }
     }
     state.caught = !!best
-    striped.value = best?.rainbow ? 1 : 0
+    state.meal = best?.rainbow ? 'rainbow' : best?.gold ? 'gold' : 'pink'
+    striped.value = state.meal === 'rainbow' ? 1 : 0
+    gilded.value = state.meal === 'gold' ? 1 : 0
     for (const fish of ctx.school) {
       if (fish === best) {
-        fish.goneUntil = fish.rainbow ? Infinity : clock + 7 // a rainbow salmon is eaten for good
+        fish.goneUntil = fish.rainbow || fish.gold ? Infinity : clock + 7 // a golden or rainbow salmon is eaten for good
         continue
       }
       const awayX = fish.position.x - mouthX
@@ -604,13 +625,13 @@ export function createBear(ctx: BearContext) {
     // The nearest salmon: the one he watches.
     let nearest: Swimmer | null = null
     let nearestGap = Infinity
-    let lure: Swimmer | null = null // a rainbow salmon within range
+    let lure: Swimmer | null = null // a golden or rainbow salmon within range (the rainbow first)
     const girth = 1.7 * build.wide
     for (const fish of ctx.school) {
       if (fish.goneUntil > clock) continue
       const gap = fish.position.distanceTo(state.position)
       if (gap < nearestGap) [nearest, nearestGap] = [fish, gap]
-      if (fish.rainbow && gap < 4.5 * build.long) lure = fish
+      if ((fish.rainbow || (fish.gold && !lure?.rainbow)) && gap < 4.5 * build.long) lure = fish
       // No salmon swims between a bear's legs: close in, they are pushed firmly out.
       if (gap < girth && gap > 0.001) {
         const push = ((girth - gap) * 9 * dt) / gap
@@ -632,7 +653,7 @@ export function createBear(ctx: BearContext) {
     let walking = false
     let wagging = 0.15
 
-    // A rainbow salmon within range: he drops whatever he was about to do and goes for it.
+    // A golden or rainbow salmon within range: he drops whatever he was about to do and goes for it.
     if (lure && (state.mode === 'idle' || state.mode === 'walk' || (state.mode === 'crouch' && !state.sure))) {
       const winding = state.mode === 'crouch'
       state.prey = lure
@@ -811,62 +832,83 @@ export function createBear(ctx: BearContext) {
           for (let crumb = 0; crumb < 6; crumb++) {
             const angle = Math.random() * Math.PI * 2
             const push = 0.9 + Math.random() * 1.3
-            const colour = striped.value ? rainbowColour() : CRUMBS[Math.floor(Math.random() * CRUMBS.length)]
+            const colour = striped.value ? rainbowColour() : gilded.value ? GOLD_CRUMBS[crumb % GOLD_CRUMBS.length] : CRUMBS[Math.floor(Math.random() * CRUMBS.length)]
             emit(crumbs, cut.x, cut.z, cut.height, Math.cos(angle) * push, Math.sin(angle) * push * 0.6, 1.2 + Math.random() * 2.2, 9, 0.11 + Math.random() * 0.07, 0.45, colour)
           }
         }
         if (state.since > EAT_END) {
-          const grows = striped.value === 1 && stage < LAST_STAGE
+          const steps = state.meal === 'rainbow' ? RAINBOW_STEPS : state.meal === 'gold' ? GOLD_STEPS : 0
+          state.target = Math.min(LAST_STAGE, stage + steps)
           state.flicker = state.grown = false
-          setMode(grows ? 'evolve' : 'shake')
+          setMode(state.target > stage ? 'evolve' : 'shake')
         }
         break
       }
 
       case 'evolve': {
-        // The rainbow salmon goes to work: he glows white, flickers between
-        // his old size and the next one, faster and faster, then the glow
-        // snaps off in a burst and he is a size bigger.
+        // The salmon goes to work: he glows, flickers between his old size and
+        // the new one, faster and faster, then the glow snaps off in a burst and
+        // he is bigger. A golden salmon: a white-gold glow and one step. A
+        // rainbow salmon (a super evolution): longer, his glow runs through every
+        // colour, the sparkles spiral, the burst comes twice, and he grows three steps.
         const t = state.since
+        const big = state.meal === 'rainbow'
+        const buildUp = big ? 2.8 : 1.7
         wagging = 0.9
         want.headPitch = 0.5
         const centre = onBear(0, build.standing, 0)
-        if (t < 1.7) {
+        if (big) glowColour.value.setHSL((clock * 0.9) % 1, 0.95, 0.7)
+        else glowColour.value.setRGB(1, 0.95, 0.78)
+        if (t < buildUp) {
           glow.value = Math.min(1, t / 0.3)
-          const flips = t < 0.4 ? 0 : Math.floor(((t - 0.4) / 1.3) ** 2 * 9)
+          const flips = t < 0.4 ? 0 : Math.floor(((t - 0.4) / (buildUp - 0.4)) ** 2 * (big ? 15 : 9))
           const bigger = flips % 2 === 1
           if (bigger !== state.flicker) {
             state.flicker = bigger
-            setStage(bigger ? stage + 1 : stage)
+            setStage(bigger ? state.target : stage)
           }
-          // Sparkles rise around him.
-          if (Math.random() < dt * 26) {
-            const angle = Math.random() * Math.PI * 2
+          // Sparkles rise around him (in a super evolution, thicker, and wound in a spiral).
+          if (Math.random() < dt * (big ? 60 : 26)) {
+            const angle = big ? t * 9 + Math.floor(Math.random() * 3) * ((Math.PI * 2) / 3) : Math.random() * Math.PI * 2
             const out = (1.0 + Math.random() * 0.8) * build.wide
-            emit(sparkles, centre.x + Math.cos(angle) * out, centre.z + Math.sin(angle) * out * 0.7, centre.height * Math.random(), 0, 0, 1.2 + Math.random(), 0, 0.1 + Math.random() * 0.1, 0.7, rainbowColour())
+            const colour = big ? rainbowColour() : Math.random() < 0.5 ? 0xffffff : GOLD_CRUMBS[Math.floor(Math.random() * 2)]
+            emit(sparkles, centre.x + Math.cos(angle) * out, centre.z + Math.sin(angle) * out * 0.7, centre.height * Math.random(), 0, 0, 1.2 + Math.random(), 0, 0.1 + Math.random() * 0.1, 0.7, colour)
           }
         } else {
+          const ring = (count: number, speed: number) => {
+            for (let spark = 0; spark < count; spark++) {
+              const angle = (spark / count) * Math.PI * 2
+              const colour = big ? rainbowColour() : spark % 2 ? 0xffffff : 0xffd34d
+              emit(sparkles, centre.x, centre.z, centre.height, Math.cos(angle) * speed, Math.sin(angle) * speed, 1.5, 3, 0.2, 0.8, colour)
+            }
+          }
           if (!state.grown) {
             state.grown = true
-            stage++
+            stage = state.target
             setStage(stage)
             try {
-              localStorage.setItem('bearStage', String(stage))
+              localStorage.setItem('bearSize', String(stage))
             } catch {
               // no storage here: he will be his usual size next time
             }
             state.burst = 1
+            state.echo = big ? 0.35 : 0
             state.pet = 1 // the same happy hop as when he is petted
-            ripple(state.position.x, state.position.y, 0.14, 0.5)
-            for (let spark = 0; spark < 18; spark++) {
-              const angle = (spark / 18) * Math.PI * 2
-              emit(sparkles, centre.x, centre.z, centre.height, Math.cos(angle) * 3.2, Math.sin(angle) * 3.2, 1.5, 3, 0.2, 0.8, spark % 2 ? 0xffffff : rainbowColour())
-            }
+            ripple(state.position.x, state.position.y, big ? 0.2 : 0.14, big ? 0.8 : 0.5)
+            ring(big ? 28 : 18, big ? 4 : 3.2)
             if (ctx.sound.evolve) ctx.sound.evolve()
             else ctx.sound.plink(1)
+          } else if (state.echo > 0) {
+            state.echo -= dt
+            if (state.echo <= 0) {
+              state.burst = 1 // the second burst
+              ripple(state.position.x, state.position.y, 0.26, 0.6)
+              ring(36, 5.5)
+              ctx.sound.plink(1)
+            }
           }
-          glow.value = Math.max(0, 1 - (t - 1.7) / 0.2)
-          if (t > 2.9) {
+          glow.value = Math.max(0, 1 - (t - buildUp) / (big ? 0.5 : 0.2))
+          if (t > buildUp + (big ? 1.6 : 1.2)) {
             state.nextPounce = clock + 7 + Math.random() * 6
             state.nextWalk = clock + 1
             setMode('idle')
@@ -1078,6 +1120,7 @@ export function createBear(ctx: BearContext) {
       burst.position.set(state.position.x, 5, state.position.y - LEAN * build.long)
       burst.scale.setScalar((1 + (1 - state.burst) * 7) * build.long)
       ;(burst.material as THREE.MeshBasicMaterial).opacity = state.burst
+      ;(burst.material as THREE.MeshBasicMaterial).color.copy(state.meal === 'rainbow' ? rainbowColour() : hue.setRGB(1, 0.9, 0.6))
     }
 
     // The same daylight as the water under him (see the end of the surface shader):
