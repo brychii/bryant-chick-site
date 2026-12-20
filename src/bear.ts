@@ -67,6 +67,7 @@ const STAGES = GAME_STAGES.flatMap(([scale, fat], index) => {
 const FIRST_STAGE = 8
 const LAST_STAGE = STAGES.length - 1
 const GOLD_STEPS = 1
+const GROWTH_DAMPING = 0.2 // 0: he grows as much as in the game; 1: he never grows
 const RAINBOW_STEPS = 3
 const LEAN = 0.7 // how far he leans up the screen, per unit of height
 const WATER = 0.26 // depth of the water where he stands, in river units: up to his knees
@@ -190,9 +191,10 @@ export function createBear(ctx: BearContext) {
     build.scale = scale
     build.fat = fat
     // The game's bear more than doubles in size. Here he must still fit in the
-    // open water, so the bigger he gets, the smaller each stud is drawn: he
-    // ends up about a fifth longer and half as wide again.
-    build.size = 0.23 * Math.pow(first[0] / scale, 0.6) * squeeze
+    // open water, so each stud is drawn a little smaller as he grows: at his
+    // biggest he is about half as long again and twice as wide, and every
+    // step is big enough to see.
+    build.size = 0.23 * Math.pow(first[0] / scale, GROWTH_DAMPING) * squeeze
     build.stud = scale / first[0]
     build.long = (scale * build.size) / (first[0] * 0.23)
     build.wide = (build.long * fat) / first[1]
@@ -212,6 +214,11 @@ export function createBear(ctx: BearContext) {
   // How big he was left last time (each golden or rainbow salmon he has eaten made him bigger).
   let stage = FIRST_STAGE
   try {
+    // `?reset` in the address puts him back to his starting size.
+    if (new URLSearchParams(location.search).has('reset')) {
+      localStorage.removeItem('bearSize')
+      localStorage.removeItem('bearStage')
+    }
     let saved = Number(localStorage.getItem('bearSize') ?? NaN)
     if (!Number.isInteger(saved)) saved = Number(localStorage.getItem('bearStage') ?? NaN) * 2 // saved before the steps were split
     if (Number.isInteger(saved) && saved >= FIRST_STAGE && saved <= LAST_STAGE) stage = saved
@@ -840,7 +847,7 @@ export function createBear(ctx: BearContext) {
           const steps = state.meal === 'rainbow' ? RAINBOW_STEPS : state.meal === 'gold' ? GOLD_STEPS : 0
           state.target = Math.min(LAST_STAGE, stage + steps)
           state.flicker = state.grown = false
-          setMode(state.target > stage ? 'evolve' : 'shake')
+          setMode(steps > 0 ? 'evolve' : 'shake') // at his biggest he still glows and bursts; he just stays the same size
         }
         break
       }
