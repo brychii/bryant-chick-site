@@ -21,7 +21,8 @@ ul { padding: 0; list-style: none; }
 a { color: inherit; }
 img { display: block; width: 100%; height: auto; }
 
-#water { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 0; }
+/* 100vh, not inset: 0: on a phone it stays the full screen height while the address bar comes and goes (see screen.ts). */
+#water { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; display: block; z-index: 0; }
 
 .skip { position: fixed; left: -9999px; z-index: 30; }
 .skip:focus { left: 16px; top: 12px; padding: 8px 12px; background: #fff; border-radius: 8px; }

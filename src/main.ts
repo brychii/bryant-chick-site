@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { createBear } from './bear'
 import { createMirror } from './mirror'
+import { riverHeight } from './screen'
 import { createSound, type Zones } from './sound'
 import { BED_FRAGMENT, BED_VERTEX, QUAD_VERTEX, RIPPLE_FRAGMENT, SURFACE_FRAGMENT } from './shaders'
 
@@ -25,10 +26,10 @@ const sound = createSound()
 const phone = matchMedia('(pointer: coarse)').matches || window.innerWidth < 760
 // How sharply the river is drawn. It starts as sharp as the screen allows and
 // steps down by itself if this computer can't keep the frame rate up.
-const RATIOS = [1.5, 1.25, 1, 0.8]
-let ratioIndex = Math.max(0, RATIOS.findIndex((ratio) => ratio <= Math.min(window.devicePixelRatio, phone ? 1 : 1.5)))
+const RATIOS = [2, 1.5, 1.25, 1, 0.8]
+let ratioIndex = Math.max(0, RATIOS.findIndex((ratio) => ratio <= Math.min(window.devicePixelRatio, phone ? 2 : 1.5)))
 // How sharply the page's text is painted onto the riverbed (see mirror.ts).
-const INK_RATIO = Math.min(window.devicePixelRatio, 1.5)
+const INK_RATIO = Math.min(window.devicePixelRatio, phone ? 2 : 1.5) // a phone's small text needs the extra sharpness
 // `?sharp` in the address keeps the river at full sharpness even on a slow
 // computer. Used when measuring text contrast, so the result is not blurred.
 const HOLD_SHARPNESS = new URLSearchParams(location.search).has('sharp')
@@ -165,8 +166,8 @@ function buildRiver() {
     texture.image = spent // the scratch canvas is reused for the next tile
     const mesh = new THREE.Mesh(tilePlane, new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }))
     mesh.rotation.x = -Math.PI / 2
-    mesh.position.set(0, 0.05, ((top + tileHeight / 2) / window.innerHeight - 0.5) * VIEW_HEIGHT)
-    mesh.scale.set(viewWidth, (tileHeight / window.innerHeight) * VIEW_HEIGHT, 1)
+    mesh.position.set(0, 0.05, ((top + tileHeight / 2) / riverHeight() - 0.5) * VIEW_HEIGHT)
+    mesh.scale.set(viewWidth, (tileHeight / riverHeight()) * VIEW_HEIGHT, 1)
     mesh.renderOrder = 2 // the writing goes over the underlines
     ink.add(mesh)
     tiles.set(index, { mesh, texture })
@@ -176,7 +177,7 @@ function buildRiver() {
   // nearest the view first, ahead in the direction of the scroll.
   function keepTilesReady(scrollY: number, direction: number) {
     const first = Math.max(0, Math.floor(scrollY / tileHeight))
-    const last = Math.min(tilesNeeded - 1, Math.floor((scrollY + window.innerHeight) / tileHeight))
+    const last = Math.min(tilesNeeded - 1, Math.floor((scrollY + riverHeight()) / tileHeight))
     for (let index = first; index <= last; index++) if (!tiles.has(index)) paintTile(index)
     for (let step = 1; step < tilesNeeded; step++) {
       for (const index of direction >= 0 ? [last + step, first - step] : [first - step, last + step]) {
@@ -220,8 +221,8 @@ function buildRiver() {
   }
 
   function drawStrokes(dt: number, scrollY: number) {
-    strokes.position.z = (-scrollY / window.innerHeight - 0.5) * VIEW_HEIGHT
-    const line = scrollY + window.innerHeight * 0.8 // a phrase is marked once it is this far up the screen
+    strokes.position.z = (-scrollY / riverHeight() - 0.5) * VIEW_HEIGHT
+    const line = scrollY + riverHeight() * 0.8 // a phrase is marked once it is this far up the screen
     for (const stroke of strokeList) {
       if (stroke.drawn >= 1) continue
       if (stroke.startAt < 0) {
@@ -441,16 +442,22 @@ function buildRiver() {
   // no page layout, so the automatic quality step can call it mid-scroll.
   function sharpen() {
     renderer.setPixelRatio(RATIOS[ratioIndex])
-    renderer.setSize(window.innerWidth, window.innerHeight, false)
+    renderer.setSize(window.innerWidth, riverHeight(), false)
     sceneTarget.dispose()
-    sceneTarget = new THREE.WebGLRenderTarget(Math.round(window.innerWidth * RATIOS[ratioIndex]), Math.round(window.innerHeight * RATIOS[ratioIndex]), {
+    sceneTarget = new THREE.WebGLRenderTarget(Math.round(window.innerWidth * RATIOS[ratioIndex]), Math.round(riverHeight() * RATIOS[ratioIndex]), {
       type: THREE.HalfFloatType,
     })
   }
 
-  function resize() {
+  let sizedAs = ''
+  function resize(force = false) {
     const width = window.innerWidth
-    const height = window.innerHeight
+    const height = riverHeight()
+    // On a phone the address bar coming and going fires this without
+    // changing the river's size: nothing to rebuild then.
+    if (!force && sizedAs === `${width}x${height}`) return
+    sizedAs = `${width}x${height}`
+    canvas.style.height = `${height}px` // drawn at exactly the size it was made for
     aspect = width / height
     viewWidth = VIEW_HEIGHT * aspect
     renderer.setPixelRatio(RATIOS[ratioIndex])
@@ -498,9 +505,9 @@ function buildRiver() {
     surfaceMaterial.uniforms.uTexel.value.copy(texel)
     surfaceMaterial.uniforms.uAspect.value = aspect
   }
-  window.addEventListener('resize', resize)
+  window.addEventListener('resize', () => resize())
   // Text moves when a web font or a picture arrives, so measure again then.
-  document.fonts.ready.then(resize)
+  document.fonts.ready.then(() => resize(true))
   for (const image of page.querySelectorAll('img')) {
     if (!image.complete) image.addEventListener('load', () => (mirror.measure(), layStrokes(), forgetTiles()))
   }
@@ -527,7 +534,7 @@ function buildRiver() {
     repaintBand(focusBand)
   })
   document.addEventListener('focusout', () => repaintBand(focusBand))
-  resize()
+  resize(true)
 
   // -------------------------------------------------------------------------
   // The pointer
@@ -582,7 +589,7 @@ function buildRiver() {
       const rise = lift.amount
       const grow = 1 + rise * 0.06
       const x = (lift.area.x + lift.area.w / 2 - window.innerWidth / 2) * toUnits
-      const z = ((lift.area.y + lift.area.h / 2 - scrollY) / window.innerHeight - 0.5) * VIEW_HEIGHT
+      const z = ((lift.area.y + lift.area.h / 2 - scrollY) / riverHeight() - 0.5) * VIEW_HEIGHT
       lift.card.position.set(x, 0.08, z)
       lift.card.scale.set(lift.area.w * toUnits * grow, lift.area.h * toUnits * grow, 1)
       ;(lift.card.material as THREE.MeshBasicMaterial).opacity = Math.min(1, rise * 5)
@@ -606,7 +613,7 @@ function buildRiver() {
   // Listen on the window, so the water still stirs when the pointer is over text.
   window.addEventListener('pointermove', (event) => {
     const x = event.clientX / window.innerWidth
-    const y = 1 - event.clientY / window.innerHeight
+    const y = 1 - event.clientY / riverHeight()
     const moved = Math.hypot((x - pointer.x) * aspect, y - pointer.y)
     // A wake: stronger the faster the pointer travels.
     if (moved > 0.002) addDrop(x, y, 0.03, Math.min(0.05, 0.012 + moved * 0.7))
@@ -624,7 +631,7 @@ function buildRiver() {
   document.addEventListener('pointerleave', () => (pointer.active = false))
   window.addEventListener('pointerdown', (event) => {
     const x = event.clientX / window.innerWidth
-    const y = 1 - event.clientY / window.innerHeight
+    const y = 1 - event.clientY / riverHeight()
     // A splash: one big drop, then a smaller rebound, and the fish bolt.
     addDrop(x, y, 0.075, -0.42)
     setTimeout(() => addDrop(x, y, 0.05, 0.22), 120)
@@ -650,7 +657,7 @@ function buildRiver() {
   const stretch = { calm: 'about', rapids: 'projects', delta: 'skills', sea: 'contact' } as const
 
   function readZones(dt: number) {
-    const height = window.innerHeight
+    const height = riverHeight()
     for (const key of Object.keys(stretch) as (keyof typeof stretch)[]) {
       const rect = document.getElementById(stretch[key])!.getBoundingClientRect()
       const filled = Math.max(0, Math.min(1, (Math.min(rect.bottom, height) - Math.max(rect.top, 0)) / (height * 0.8)))
@@ -827,7 +834,7 @@ function buildRiver() {
     if (!running) return
     // A phone with a 90 or 120 Hz screen would draw the whole river that
     // often; 60 a second looks the same and leaves it half the work.
-    if (phone && now - last < 14) {
+    if (phone && now - last < 10) { // skips every other frame at 120 Hz, never one at 60
       requestAnimationFrame(frame)
       return
     }
@@ -848,9 +855,9 @@ function buildRiver() {
 
     // How far downstream the page is.
     const scrollY = window.scrollY
-    const screens = scrollY / window.innerHeight
+    const screens = scrollY / riverHeight()
     // How far the bed moved this frame. Capped, so jumping to a section doesn't fling the fish away.
-    const carried = Math.max(-2.5, Math.min(2.5, ((scrollY - lastScroll) / window.innerHeight) * VIEW_HEIGHT))
+    const carried = Math.max(-2.5, Math.min(2.5, ((scrollY - lastScroll) / riverHeight()) * VIEW_HEIGHT))
     lastScroll = scrollY
     const longest = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
     bedMaterial.uniforms.uScroll.value = screens * VIEW_HEIGHT
@@ -872,7 +879,7 @@ function buildRiver() {
     if (lensElement && lensAmount > 0) {
       const rect = lensElement.getBoundingClientRect()
       const w = window.innerWidth
-      const h = window.innerHeight
+      const h = riverHeight()
       surfaceMaterial.uniforms.uLens.value.set(rect.left / w, 1 - rect.bottom / h, rect.right / w, 1 - rect.top / h)
     }
     surfaceMaterial.uniforms.uLensAmount.value = lensAmount
@@ -880,7 +887,7 @@ function buildRiver() {
 
     // The text tiles slide with the page; any that are missing are painted.
     keepTilesReady(scrollY, carried)
-    ink.position.z = (-scrollY / window.innerHeight) * VIEW_HEIGHT
+    ink.position.z = (-scrollY / riverHeight()) * VIEW_HEIGHT
     drawStrokes(dt, scrollY)
 
     // Now and then something touches the surface on its own: a breath of wind.
@@ -1069,7 +1076,7 @@ for (const mark of document.querySelectorAll('mark')) marker.observe(mark)
 // ---------------------------------------------------------------------------
 const stops = [...document.querySelectorAll<HTMLAnchorElement>('.gauge a')]
 function markStop() {
-  const middle = window.innerHeight * 0.45
+  const middle = riverHeight() * 0.45
   let here = stops[0]
   for (const stop of stops) {
     const section = document.getElementById(stop.dataset.stop!)

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { buildBear } from './buildBear'
+import { riverHeight } from './screen'
 
 // The bear. He wades in the rapids beside the Fat Bear Simulator write-up,
 // watches the salmon, and every so often pounces on one and eats it.
@@ -533,7 +534,7 @@ export function createBear(ctx: BearContext) {
     if (!state.visible) return
     if (event.target instanceof Element && event.target.closest('a, button')) return
     const x = (event.clientX / window.innerWidth - 0.5) * ctx.viewWidth()
-    const z = (event.clientY / window.innerHeight - 0.5) * ctx.viewHeight
+    const z = (event.clientY / riverHeight() - 0.5) * ctx.viewHeight
     const top = state.position.y - LEAN * build.standing * 1.5 * build.size
     const nearestZ = clamp(z, top, state.position.y)
     if (Math.hypot(x - state.position.x, z - nearestZ) > 1.3 * Math.max(build.long, build.wide)) return
@@ -547,7 +548,7 @@ export function createBear(ctx: BearContext) {
   // Measure where "home" is. Only when the page has moved, and once a second
   // in case a picture or font arrived and pushed the text down: measuring is not free.
   function measure(viewWidth: number, clock: number) {
-    const key = `${window.scrollY}|${window.innerWidth}|${window.innerHeight}|${Math.floor(clock)}`
+    const key = `${window.scrollY}|${window.innerWidth}|${riverHeight()}|${Math.floor(clock)}`
     if (key === measured) return
     measured = key
     const rect = anchor!.getBoundingClientRect()
@@ -572,14 +573,14 @@ export function createBear(ctx: BearContext) {
     state.highX = Math.max(state.lowX, state.highX)
     state.home.set(
       Math.min(state.highX, Math.max(state.lowX, viewWidth * 0.2) + 0.5),
-      ((rect.top + rect.height * 0.42) / window.innerHeight - 0.5) * ctx.viewHeight,
+      ((rect.top + rect.height * 0.42) / riverHeight() - 0.5) * ctx.viewHeight,
     )
   }
 
   // The same for the pool on a narrow screen: he is drawn to fit its width
   // and kept inside it, so he never stands on the writing above or below.
   function measurePool(viewWidth: number, clock: number) {
-    const key = `pool|${window.scrollY}|${window.innerWidth}|${window.innerHeight}|${Math.floor(clock)}`
+    const key = `pool|${window.scrollY}|${window.innerWidth}|${riverHeight()}|${Math.floor(clock)}`
     if (key === measured) return
     measured = key
     const rect = pool!.getBoundingClientRect()
@@ -591,13 +592,13 @@ export function createBear(ctx: BearContext) {
     }
     state.cramped = false
     const across = Math.max(0, viewWidth / 2 - 1.2 * build.wide - 0.2)
-    const toUnits = ctx.viewHeight / window.innerHeight
+    const toUnits = ctx.viewHeight / riverHeight()
     const down = Math.max(0, (rect.height / 2) * toUnits - 1.1 * build.long)
     state.lowX = -across
     state.highX = across
     state.lowZ = -down
     state.highZ = down
-    state.home.set(0, ((rect.top + rect.height * 0.55) / window.innerHeight - 0.5) * ctx.viewHeight)
+    state.home.set(0, ((rect.top + rect.height * 0.55) / riverHeight() - 0.5) * ctx.viewHeight)
   }
 
   // The moment he hits the water at the end of a pounce.
