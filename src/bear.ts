@@ -443,6 +443,9 @@ export function createBear(ctx: BearContext) {
   // -------------------------------------------------------------------------
   const anchor = document.getElementById('fat-bear-simulator') // the Fat Bear Simulator write-up
   const column = document.getElementById('main') // the column of text: he stays right of it
+  // On a narrow screen there is no water beside the text, so the page leaves
+  // an empty stretch below the write-up for him instead (shown only there, by style.css).
+  const pool = document.getElementById('bear-pool')
 
   const state = {
     visible: false,
@@ -450,6 +453,8 @@ export function createBear(ctx: BearContext) {
     home: new THREE.Vector2(), // the spot beside the write-up; it moves with the page
     lowX: 0, // how far left and right of home he may wander
     highX: 0,
+    lowZ: -Infinity, // and how far up and down the screen (only limited in the pool)
+    highZ: Infinity,
     cramped: false, // too little open water for him at this window width
     offset: new THREE.Vector2(), // where he is, relative to home
     mode: 'idle' as Mode,
@@ -571,6 +576,30 @@ export function createBear(ctx: BearContext) {
     )
   }
 
+  // The same for the pool on a narrow screen: he is drawn to fit its width
+  // and kept inside it, so he never stands on the writing above or below.
+  function measurePool(viewWidth: number, clock: number) {
+    const key = `pool|${window.scrollY}|${window.innerWidth}|${window.innerHeight}|${Math.floor(clock)}`
+    if (key === measured) return
+    measured = key
+    const rect = pool!.getBoundingClientRect()
+    const plainWide = build.wide / squeeze
+    const fit = Math.min(1, (viewWidth - 0.6) / (3.2 * plainWide))
+    if (Math.abs(fit - squeeze) > 0.02) {
+      squeeze = fit
+      setStage(stage)
+    }
+    state.cramped = false
+    const across = Math.max(0, viewWidth / 2 - 1.2 * build.wide - 0.2)
+    const toUnits = ctx.viewHeight / window.innerHeight
+    const down = Math.max(0, (rect.height / 2) * toUnits - 1.1 * build.long)
+    state.lowX = -across
+    state.highX = across
+    state.lowZ = -down
+    state.highZ = down
+    state.home.set(0, ((rect.top + rect.height * 0.55) / window.innerHeight - 0.5) * ctx.viewHeight)
+  }
+
   // The moment he hits the water at the end of a pounce.
   function land(clock: number) {
     const mouthX = state.position.x - Math.sin(state.yaw) * build.reach
@@ -614,9 +643,17 @@ export function createBear(ctx: BearContext) {
   function update(dt: number) {
     const clock = ctx.clock()
     const viewWidth = ctx.viewWidth()
-    const roomy = window.innerWidth >= 900 // on a narrow screen there is no open water for him
-    if (anchor && roomy) measure(viewWidth, clock)
-    state.visible = !!anchor && roomy && !state.cramped && Math.abs(state.home.y) < ctx.viewHeight / 2 + 5
+    const roomy = window.innerWidth >= 900 // on a narrow screen there is no open water beside the text...
+    const pooled = !roomy && !!pool && pool.offsetHeight > 0 // ...so he lives in the pool below the write-up
+    if (anchor && roomy) {
+      if (state.lowZ !== -Infinity) {
+        state.lowZ = -Infinity
+        state.highZ = Infinity
+        state.offset.y = 0
+      }
+      measure(viewWidth, clock)
+    } else if (pooled) measurePool(viewWidth, clock)
+    state.visible = ((!!anchor && roomy && !state.cramped) || pooled) && Math.abs(state.home.y) < ctx.viewHeight / 2 + 5
     upperGroup.visible = lowerGroup.visible = state.visible
     underShadow.visible = bodyShadow.visible = headShadow.visible = state.visible
     if (!state.visible) {
@@ -697,7 +734,7 @@ export function createBear(ctx: BearContext) {
         } else if (clock > state.nextWalk) {
           state.spot.set(
             state.lowX + Math.random() * (state.highX - state.lowX) - state.home.x,
-            (Math.random() - 0.5) * 3.2,
+            clamp((Math.random() - 0.5) * 3.2, state.lowZ, state.highZ),
           )
           state.shuffling = false
           setMode('walk')
@@ -759,6 +796,11 @@ export function createBear(ctx: BearContext) {
           state.from.copy(state.offset)
           state.to.set(state.offset.x - Math.sin(state.yaw) * leap, state.offset.y - Math.cos(state.yaw) * leap)
           state.to.x = Math.max(state.to.x, state.lowX - 0.4 - state.home.x) // never onto the writing
+          if (state.lowZ !== -Infinity) {
+            // In the pool: never out of it, whichever way the fish went.
+            state.to.x = Math.min(state.to.x, state.highX + 0.4 - state.home.x)
+            state.to.y = clamp(state.to.y, state.lowZ - 0.3, state.highZ + 0.3)
+          }
           setMode('pounce')
         }
         break

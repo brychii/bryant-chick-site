@@ -109,6 +109,12 @@ html.plain a:focus-visible, html.plain button:focus-visible { outline: 2px solid
   .skills > div { grid-template-columns: 1fr; gap: 2px; }
   section { padding: 10vh 0; }
 }
+/* The bear's stretch of water below the Fat Bear Simulator write-up: only on
+   a narrow screen with the river on (on a wide one he stands beside the text). */
+.bear-pool { display: none; }
+@media (max-width: 899px) {
+  html.river .bear-pool { display: block; height: max(280px, 44vh); margin: 0 0 4vh; }
+}
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }

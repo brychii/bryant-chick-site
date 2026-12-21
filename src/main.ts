@@ -26,7 +26,7 @@ const phone = matchMedia('(pointer: coarse)').matches || window.innerWidth < 760
 // How sharply the river is drawn. It starts as sharp as the screen allows and
 // steps down by itself if this computer can't keep the frame rate up.
 const RATIOS = [1.5, 1.25, 1, 0.8]
-let ratioIndex = Math.max(0, RATIOS.findIndex((ratio) => ratio <= Math.min(window.devicePixelRatio, phone ? 1.25 : 1.5)))
+let ratioIndex = Math.max(0, RATIOS.findIndex((ratio) => ratio <= Math.min(window.devicePixelRatio, phone ? 1 : 1.5)))
 // How sharply the page's text is painted onto the riverbed (see mirror.ts).
 const INK_RATIO = Math.min(window.devicePixelRatio, 1.5)
 // `?sharp` in the address keeps the river at full sharpness even on a slow
@@ -825,6 +825,12 @@ function buildRiver() {
 
   function frame(now: number) {
     if (!running) return
+    // A phone with a 90 or 120 Hz screen would draw the whole river that
+    // often; 60 a second looks the same and leaves it half the work.
+    if (phone && now - last < 14) {
+      requestAnimationFrame(frame)
+      return
+    }
     const elapsed = now - last
     const dt = Math.min(0.05, elapsed / 1000)
     last = now
@@ -834,7 +840,7 @@ function buildRiver() {
     // under water anyway, and smooth matters more than crisp.
     frameMs += (elapsed - frameMs) * 0.1
     slowFrames = clock > 2 && frameMs > 24 ? slowFrames + 1 : Math.max(0, slowFrames - 1)
-    if (slowFrames > 40 && ratioIndex < RATIOS.length - 1 && !HOLD_SHARPNESS) {
+    if (slowFrames > (phone ? 20 : 40) && ratioIndex < RATIOS.length - 1 && !HOLD_SHARPNESS) {
       ratioIndex++
       slowFrames = 0
       sharpen()
