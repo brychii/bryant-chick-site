@@ -34,6 +34,19 @@ const INK_RATIO = Math.min(window.devicePixelRatio, phone ? 2 : 1.5) // a phone'
 // computer. Used when measuring text contrast, so the result is not blurred.
 const HOLD_SHARPNESS = new URLSearchParams(location.search).has('sharp')
 const SIM_HEIGHT = phone ? 256 : 384
+// The picture of everything under the water. Half-floats keep dark gradients
+// smooth, but on a phone they cost twice the memory traffic of plain bytes,
+// and the light, sandy bed there doesn't need them.
+const SCENE_TYPE = phone ? THREE.UnsignedByteType : THREE.HalfFloatType
+// Frames slower than this (ms) count as slow. A phone is held to 60 a second,
+// so it steps down as soon as it falls clearly short of that.
+const SLOW_MS = phone ? 19 : 24
+// How far it may step down. Not as far on a phone: in Low Power Mode an
+// iPhone draws only 30 frames a second however little there is to draw, and
+// the text would go soft for nothing.
+const LOWEST_RATIO = phone ? RATIOS.indexOf(1.25) : RATIOS.length - 1
+// `?perf` in the address shows the frame rate and sharpness in a corner.
+const SHOW_PERF = new URLSearchParams(location.search).has('perf')
 const FISH_COUNT = phone ? 6 : 9
 const VIEW_HEIGHT = 10 // the river is this many units tall on screen; the width follows the window
 
@@ -108,7 +121,7 @@ function buildRiver() {
   sun.position.set(-4, 10, -5)
   world.add(sun)
 
-  let sceneTarget = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType })
+  let sceneTarget = new THREE.WebGLRenderTarget(2, 2, { type: SCENE_TYPE })
 
   // The riverbed: one flat sheet, with the stones and sand drawn by a shader.
   const bedMaterial = new THREE.ShaderMaterial({
@@ -445,7 +458,7 @@ function buildRiver() {
     renderer.setSize(window.innerWidth, riverHeight(), false)
     sceneTarget.dispose()
     sceneTarget = new THREE.WebGLRenderTarget(Math.round(window.innerWidth * RATIOS[ratioIndex]), Math.round(riverHeight() * RATIOS[ratioIndex]), {
-      type: THREE.HalfFloatType,
+      type: SCENE_TYPE,
     })
   }
 
@@ -829,6 +842,12 @@ function buildRiver() {
   let frameMs = 16 // a running average of how long frames take
   let slowFrames = 0
   let lastScroll = window.scrollY
+  // The `?perf` readout: frames a second, the slowest frame, and the sharpness.
+  const perf = SHOW_PERF ? document.body.appendChild(document.createElement('div')) : null
+  if (perf) perf.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:50;padding:6px 9px;border-radius:8px;background:rgba(0,0,0,.75);color:#fff;font:12px/1.3 ui-monospace,monospace;pointer-events:none'
+  let perfFrames = 0
+  let perfWorst = 0
+  let perfSince = 0
 
   function frame(now: number) {
     if (!running) return
@@ -839,6 +858,15 @@ function buildRiver() {
       return
     }
     const elapsed = now - last
+    if (perf) {
+      perfFrames++
+      perfWorst = Math.max(perfWorst, elapsed)
+      if (now - perfSince > 1000) {
+        perf.textContent = `${Math.round((perfFrames * 1000) / (now - perfSince))} fps · worst ${Math.round(perfWorst)} ms · ${RATIOS[ratioIndex]}×`
+        perfFrames = perfWorst = 0
+        perfSince = now
+      }
+    }
     const dt = Math.min(0.05, elapsed / 1000)
     last = now
     clock += dt
@@ -846,8 +874,8 @@ function buildRiver() {
     // If frames keep taking too long, draw the river less sharply. It is
     // under water anyway, and smooth matters more than crisp.
     frameMs += (elapsed - frameMs) * 0.1
-    slowFrames = clock > 2 && frameMs > 24 ? slowFrames + 1 : Math.max(0, slowFrames - 1)
-    if (slowFrames > (phone ? 20 : 40) && ratioIndex < RATIOS.length - 1 && !HOLD_SHARPNESS) {
+    slowFrames = clock > 2 && frameMs > SLOW_MS ? slowFrames + 1 : Math.max(0, slowFrames - 1)
+    if (slowFrames > (phone ? 20 : 40) && ratioIndex < LOWEST_RATIO && !HOLD_SHARPNESS) {
       ratioIndex++
       slowFrames = 0
       sharpen()
